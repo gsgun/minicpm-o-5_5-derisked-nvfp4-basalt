@@ -10,10 +10,12 @@
   `/root/models/minicpm-o-5_5-derisked-basalt/`.
 - Source / trust anchor: `Blackfrost-Research/MiniCPM-o-5_5-DERISKED` pinned
   `21497d3af8b6b3a8e4b7aad72cd1c8912059bcbc`; base `openbmb/MiniCPM-o-5_5`.
-- Engine: source rebuild `-DBASALT_MODELS=qwen35moe -DCMAKE_CUDA_ARCHITECTURES=121`
-  (git `bee7596271d1495f6992ae224aefde4410e816b8` era tree), venv python at
-  `/root/basalt-src/.venv/bin/python`. Release `basalt-v0.12.0` refuses:
-  `no dialect for architecture 'qwen35moe'`. Do not attempt release build.
+- Engine: source rebuild from **`gsgun/basalt`, branch `minicpm-o-adapter`**
+  (`-DBASALT_MODELS=qwen35moe -DCMAKE_CUDA_ARCHITECTURES=121`; git
+  `bee7596271d1495f6992ae224aefde4410e816b8` era tree) — upstream closed the
+  dialect PR ("at this time we aren't taking new models"). Release
+  `basalt-v0.12.0` refuses: `no dialect for architecture 'qwen35moe'`. Do not
+  attempt release build.
 
 ## Serve line (mirror of bench)
 
