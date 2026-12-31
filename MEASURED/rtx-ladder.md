@@ -1,0 +1,70 @@
+# rtx MiniCPM-o-5.5 DERISKED NVFP4 — tuning ladder
+
+Date: 2026-12-31 (PST) · Node: rtx / WSL Ubuntu-24.04 · GPU: RTX Spark N1X 96 GiB, sm 12.1
+Pack: `/root/models/minicpm-o-5_5-derisked-basalt/MiniCPM-o-5_5-DERISKED-NVFP4.basalt`
+Engine: source build `/root/basalt-src/bin/basalt` (v0.11.0-dev, git bee75962 era; serves arch `qwen35moe`).
+
+## Test window / co-residency
+
+- Window opened: `test_window.py set --nodes rtx --minutes 90 --what "MiniCPM-o ladder bench"` (until 08:28 PST).
+- **Nemotron was never demoted.** All rungs ran co-resident with Nemotron 3.5 Lightning 30B-A3B NVFP4+MTP resident on TensorFold :8003. At every rung's start and end, `/health` returned `status ok`, `max_batch_size 8`, `active ≈ 48.8 GiB` — unchanged throughout.
+- The window registry is clean (`status: NONE`) at write-up; no restore was needed since Nemotron was never stopped.
+
+## Harness note (read first)
+
+The ladder harness's first version had a `build_flags` recursion bug: overrides were applied to a copy of the base flags and then discarded on recursion, so the first four rungs (spec-16, spec-4, spec-32, kv-fp8) actually ran the baseline flags. The bug was caught from the recorded flag lists, fixed, and the four rungs re-run with the real flags. The remaining rungs (ctx-65536, ctx-131072) were executed after the fix and the server started successfully, but **rtx SSH went down before their bench JSONs could be retrieved** (see below). `max-running-4` was never run.
+
+Reserves were **not** lowered on any rung: `--vram-reserve-mib 12288`, `--ram-reserve-mib 6144` on every start.
+
+## Rung results
+
+Baseline (control, `--kv int8 --max-context 32768 --max-running 2 --spec 0 --suffix-draft 0`, reserves as above):
+
+| metric | value |
+|---|---|
+| decode C1 (warmed) | 72.4 tok/s |
+| decode C4 aggregate | 131.53 tok/s (512 tok / 3.9 s) |
+| prefill 4k (4133 tok) | 6700.7 tok/s |
+| prefill 16k (16470 tok) | 5944.1 tok/s |
+| placed | ram 0.9 GiB, cuda0 18.8 GiB (loaded 19.7 GiB) |
+| KV pool (engine log) | 28.24 GiB, 2,871,507 positions @ 10.3 KiB |
+
+### A) `--spec` (with `--suffix-draft 0`, one variable at a time)
+
+| rung | outcome |
+|---|---|
+| `--spec 16` | **Accepted, but no effect.** Server started; start line reads `verify-window=0 requested-spec=16`. `draft_n=0`, `draft_n_accepted=0` on every request. C1 74.3 (warm 75.6), C4 122.9, prefill 4k 6468.9, 16k 6384.0 — within baseline noise. |
+| `--spec 4` | **Accepted, but no effect.** Same `verify-window=0`. `draft_n=0`. C1 73.8 (warm 78.0), C4 127.47, prefill 4k 6472.0, 16k 5985.4. |
+| `--spec 32` | **Refused.** Verbatim: `model 'MiniCPM-o-5_5-DERISKED-NVFP4.basalt': … --spec 32: 0 (off) to 16 (requested --kv int8)`. |
+
+The pack has no MTP drafter, so the engine reports `spec: 0` in its `--gpu-plan` for any `--spec` request and runs `verify-window=0`. Speculation cannot engage on this pack regardless of the requested window; the max window the engine will accept is 16.
+
+### B) `--kv` format
+
+| rung | outcome |
+|---|---|
+| `--kv fp8` | **Refused.** Verbatim: `--kv fp8: invalid value; accepted: fp16 (default), int8, nvfp4, k8v5 (experimental) (requested --kv fp8)`. |
+
+`fp8` is not an accepted KV format for `qwen35moe`. Accepted values: `fp16` (default), `int8`, `nvfp4`, `k8v5` (experimental). No other `--kv` rung was run.
+
+### C) `--max-context`
+
+| rung | outcome |
+|---|---|
+| `--max-context 65536` | Server started (ready). Bench JSON written on rtx at `/root/minicpm-bench/ladder/ctx-65536.json` — **not retrieved** (rtx SSH outage, see below). |
+| `--max-context 131072` | Server started (ready). Bench JSON written on rtx at `/root/minicpm-bench/ladder/ctx-131072.json` — **not retrieved** (rtx SSH outage). |
+
+Pre-flight `--gpu-plan` (no load) said `verdict: fits` for both, with `--kv int8`, `--max-running 2`, and the 12 288 MiB VRAM reserve. The actual placed-GiB / KV-pool / decode / prefill numbers for these two rungs are in the rtx-local JSONs above and should be pulled when rtx is back.
+
+### D) `--max-running 4`
+
+Not run — rtx SSH went down before this rung. `--gpu-plan` pre-flight said `verdict: fits` (reserve 13 312 MiB counted, free 64 666 MiB). Needs a re-run.
+
+## Infrastructure incident
+
+After the ctx-131072 server was stopped, rtx became unreachable over SSH (`192.168.8.137:22` and `100.78.225.39:22` both time out). The host remains up on Tailscale (ping works, `active`), but the Windows SSH server is not listening — repeated attempts over >1 hour failed. The rtx WSL session could not be re-established, so the two context rungs' bench results and the max-running-4 rung could not be completed/retrieved.
+
+## Raw artifacts
+
+- rtx: `/root/minicpm-bench/ladder/{baseline,spec-16,spec-4,spec-32,kv-fp8,ctx-65536,ctx-131072}.json` plus matching `-server.log` files; harness at `/root/minicpm-bench/ladder_harness.py`.
+- Engine log: `/root/.cache/basalt/0d588a644d295167/engine.log` (KV-pool lines for the completed rungs are quoted above).
