@@ -59,11 +59,28 @@ Retrieved 2026-12-31 after the rtx restart; raw JSONs + server logs in
 
 ### D) `--max-running 4`
 
-Not run — rtx SSH went down before this rung. `--gpu-plan` pre-flight said `verdict: fits` (reserve 13 312 MiB counted, free 64 666 MiB). Needs a re-run.
+**Ran 2026-12-31 after the rtx restart** (co-resident, Nemotron healthy: `status ok`,
+`max_batch_size 8`, active 48.3 GiB).
+
+| metric | value |
+|---|---|
+| Decode C1 | 58.7 tok/s (warm 35.9) |
+| Decode C4 aggregate | **157.0 tok/s** (+19% vs baseline 131.53) |
+| Prefill 4k | 3850.7 tok/s |
+| Prefill 16k | 3402.4 tok/s |
+| KV pool | 30.16 GiB, 3,066,460 positions |
+
+Trade: +19% aggregate throughput at 4 concurrent, but single-stream C1 −19%
+and prefill roughly halves (4 slots share the KV/attention budget). Good for
+batch/aggregate; keep 2 slots for latency-sensitive serving.
 
 ## Infrastructure incident
 
-After the ctx-131072 server was stopped, rtx became unreachable over SSH (`192.168.8.137:22` and `100.78.225.39:22` both time out). The host remains up on Tailscale (ping works, `active`), but the Windows SSH server is not listening — repeated attempts over >1 hour failed. The rtx WSL session could not be re-established, so the two context rungs' bench results and the max-running-4 rung could not be completed/retrieved.
+After the ctx-131072 server was stopped, rtx became unreachable over SSH for
+~3.5 h (Windows OpenSSH service wedged: Tailscale up, port 22 dead). The
+operator **restarted the rtx spark**; SSH returned, Nemotron came back healthy
+(`status ok`, `max_batch_size 8`), and both context rungs' bench JSONs plus
+`max-running-4` were recovered/run on 2026-12-31.
 
 ## Raw artifacts
 
