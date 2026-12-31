@@ -1,0 +1,5 @@
+[server] legend   pp=prompt read  tg=generation  c=cached  acc=drafts accepted  dl=tokens per window  hit=expert cache  pcie=routed experts over PCIe
+[server] ready    http://127.0.0.1:8012/v1  openai+anthropic  stats http://127.0.0.1:8012/
+[server] error: model 'MiniCPM-o-5_5-DERISKED-NVFP4.basalt': /root/models/minicpm-o-5_5-derisked-basalt/MiniCPM-o-5_5-DERISKED-NVFP4.basalt: --spec 32: 0 (off) to 16 (requested --kv int8)
+[server] error: no model passed its checks: /root/models/minicpm-o-5_5-derisked-basalt/MiniCPM-o-5_5-DERISKED-NVFP4.basalt: --spec 32: 0 (off) to 16 (requested --kv int8)
+[server] stopped

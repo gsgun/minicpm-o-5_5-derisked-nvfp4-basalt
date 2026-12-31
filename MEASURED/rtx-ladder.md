@@ -51,10 +51,11 @@ The pack has no MTP drafter, so the engine reports `spec: 0` in its `--gpu-plan`
 
 | rung | outcome |
 |---|---|
-| `--max-context 65536` | Server started (ready). Bench JSON written on rtx at `/root/minicpm-bench/ladder/ctx-65536.json` — **not retrieved** (rtx SSH outage, see below). |
-| `--max-context 131072` | Server started (ready). Bench JSON written on rtx at `/root/minicpm-bench/ladder/ctx-131072.json` — **not retrieved** (rtx SSH outage). |
+| `--max-context 65536` | **Clean.** Decode C1 74.3 (warm), C4 127.23, prefill 4k 6418.7, 16k 6309.4. Same KV pool as baseline (28.24 GiB). Within noise of baseline. |
+| `--max-context 131072` | **Loads and serves, with KV-pool pressure.** Decode C1 70.3, C4 108.13 (−18% vs baseline), prefill 4k 5855.8, 16k 6511.9. Engine log shows slot-0 swap warnings (`cannot resume at 20 positions ... out of device memory for the array`) — the 12,288 MiB VRAM reserve is felt at 131k. Use 64k for latency-sensitive co-resident serving; 131k works but with swap churn. |
 
-Pre-flight `--gpu-plan` (no load) said `verdict: fits` for both, with `--kv int8`, `--max-running 2`, and the 12 288 MiB VRAM reserve. The actual placed-GiB / KV-pool / decode / prefill numbers for these two rungs are in the rtx-local JSONs above and should be pulled when rtx is back.
+Retrieved 2026-12-31 after the rtx restart; raw JSONs + server logs in
+`bench/rtx-ladder-artifacts/`.
 
 ### D) `--max-running 4`
 
